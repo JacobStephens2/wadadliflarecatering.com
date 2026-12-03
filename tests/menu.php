@@ -62,12 +62,23 @@ function expect_menu(DOMXPath $xpath, DOMElement $grid, array $expected, string 
     expect($links === $expectedLinks, 'Related menu link cards, order, text and destinations');
 }
 
+function style_declarations(string $style): array {
+    $style = preg_replace('/\s+/', ' ', trim($style));
+    $style = preg_replace('/\s*([:;])\s*/', '$1', $style);
+    $declarations = explode(';', rtrim($style, ';'));
+    sort($declarations);
+    return $declarations;
+}
+
 function expect_buffet_packages(DOMXPath $xpath, ?DOMNode $grid, array $packages, array $notes, string $context): void {
     expect(
         $grid instanceof DOMElement && $grid->tagName === 'div' && $grid->getAttribute('class') === 'grid grid-3',
         "$context has a three-column Buffet package grid"
     );
-    expect($grid->getAttribute('style') === 'max-width: 1200px; margin: 0 auto;', "$context grid width and centering");
+    expect(
+        style_declarations($grid->getAttribute('style')) === style_declarations('max-width: 1200px; margin: 0 auto;'),
+        "$context grid width and centering"
+    );
     $cards = $xpath->query('./*', $grid);
     expect($cards->length === count($packages), "$context has exactly one set of Buffet packages");
     foreach ($packages as $index => [$name, $price, $inclusions]) {
@@ -263,17 +274,20 @@ foreach ($eventPackageSections as $page => [$title, $intro, $sectionStyle, $intr
     );
     expect($headings->length === 1, "$page retains its Buffet package section heading and outer layout");
     $heading = $headings->item(0);
-    expect($heading->parentNode->getAttribute('style') === $sectionStyle, "$page retains its section styles");
+    expect(
+        style_declarations($heading->parentNode->getAttribute('style')) === style_declarations($sectionStyle),
+        "$page retains its section styles"
+    );
     $introduction = $xpath->query('following-sibling::*[1][self::p]', $heading)->item(0);
     expect(
         $introduction instanceof DOMElement && $xpath->evaluate('normalize-space(.)', $introduction) === $intro
-            && $introduction->getAttribute('style') === $introStyle,
+            && style_declarations($introduction->getAttribute('style')) === style_declarations($introStyle),
         "$page retains its introductory copy and styles"
     );
     $grid = $xpath->query('following-sibling::*[1]', $introduction)->item(0);
     expect_buffet_packages($xpath, $grid, $buffetPackages, $buffetNotes, $page);
     expect(
-        $xpath->query('//main//h3[contains(normalize-space(.), " Buffet Package")]')->length === count($buffetPackages),
+        $xpath->query('//h3[contains(normalize-space(.), " Buffet Package")]')->length === count($buffetPackages),
         "$page shows only one set of Buffet packages"
     );
     echo "PASS $page: credential-free output, complete Buffet packages and section layout\n";

@@ -43,8 +43,9 @@ and no emails are delivered. To run one scenario, pass `legitimate`,
 `migration`, `flagged`, `rejections`, `validation`, `duplicates`, `nul-date`,
 `replayed-token`, or `db-outage`.
 
-Menu regression checks for Pan menus and Buffet packages (PHP 8.3 with DOM
-support; no Composer, database, credentials or network access required):
+Menu regression checks for Pan menus and Buffet packages require PHP 8.3 with
+DOM support. They run without Composer, a database, credentials, or network
+access.
 
 ```bash
 php tests/menu.php
