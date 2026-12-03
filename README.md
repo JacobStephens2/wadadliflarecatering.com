@@ -27,6 +27,18 @@ The refusal names neither value. A non-empty user and password are still
 passed to the server, and an empty host or database name still uses the
 current default.
 
+CLI-only check_quotes checks (PHP 8.3 with PDO MySQL; no server, Composer,
+credentials or network beyond a loopback built-in server the test starts
+and stops):
+
+```bash
+php tests/check_quotes.php
+```
+
+Both `check_quotes.php` scripts answer 404 with no body over HTTP and
+never reach the database; from the CLI they still run, which without
+credentials means reaching `open_database()` and reporting its refusal.
+
 End-to-end form regression checks (PHP 8.3 with PDO MySQL and mbstring, plus
 MySQL/MariaDB server binary at `/usr/sbin/mysqld`):
 
