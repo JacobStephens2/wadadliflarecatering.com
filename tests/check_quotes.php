@@ -7,7 +7,9 @@
 // server's cli-server SAPI) each must answer 404 with no body and
 // never reach the database; from the CLI each must still run, which
 // in this credential-free environment means reaching open_database()
-// and reporting its refusal.
+// and reporting its refusal. The server runs with a router that only
+// passes those two paths through and answers 404 for everything
+// else, so a test run never serves other checkout files.
 
 function expect(bool $condition, string $message): void {
     if (!$condition) {
@@ -74,8 +76,14 @@ expect($port > 0, "Reserved port must parse from $name");
 
 $log = tempnam(sys_get_temp_dir(), 'wadadli-check-quotes-server-');
 expect($log !== false, 'Server log temp file must be created');
+$router = tempnam(sys_get_temp_dir(), 'wadadli-check-quotes-router-');
+expect($router !== false, 'Server router temp file must be created');
+$routerCode = '<?php $path = parse_url($_SERVER[\'REQUEST_URI\'] ?? \'\', PHP_URL_PATH);'
+    . ' if (in_array($path, ' . var_export(array_keys($scripts), true) . ', true)) { return false; }'
+    . ' http_response_code(404); return true;';
+expect(file_put_contents($router, $routerCode) !== false, 'Server router must be written');
 $server = proc_open(
-    [PHP_BINARY, '-S', "127.0.0.1:$port", '-t', $root],
+    [PHP_BINARY, '-S', "127.0.0.1:$port", '-t', $root, $router],
     [0 => ['pipe', 'r'], 1 => ['file', $log, 'a'], 2 => ['file', $log, 'a']],
     $pipes,
     null,
@@ -104,11 +112,25 @@ try {
         expect($response['body'] === '', "Web $path must return no body, got: {$response['body']}");
         echo "PASS web request is refused for $path\n";
     }
+
+    $blocked = [
+        '/private/schema.sql' => 'CREATE TABLE',
+        '/composer.json' => 'wadadli-flare-catering',
+        '/private/.env' => 'DB_PASS',
+    ];
+    foreach ($blocked as $path => $marker) {
+        $response = http_get($port, $path);
+        expect($response['status'] === 404, "Web $path must answer 404, got {$response['status']}");
+        expect(!str_contains($response['body'], $marker), "Web $path must not serve checkout files");
+        expect($response['body'] === '', "Web $path must return no body");
+        echo "PASS checkout file is not served for $path\n";
+    }
 } finally {
     fclose($pipes[0]);
     proc_terminate($server);
     proc_close($server);
     unlink($log);
+    unlink($router);
 }
 
 echo "ALL PASS\n";
