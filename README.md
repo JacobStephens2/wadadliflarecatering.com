@@ -43,18 +43,20 @@ and no emails are delivered. To run one scenario, pass `legitimate`,
 `migration`, `flagged`, `rejections`, `validation`, `duplicates`, `nul-date`,
 `replayed-token`, or `db-outage`.
 
-Pan menu regression checks (PHP 8.3 with DOM support; no Composer, database,
-credentials or network access required):
+Menu regression checks for Pan menus and Buffet packages (PHP 8.3 with DOM
+support; no Composer, database, credentials or network access required):
 
 ```bash
 php tests/menu.php
 ```
 
-Checks both rendered Pan menus and all three page callers for complete card
-order, pan sizes, prices, heading levels, escaping and related links. Page
-checks run in isolated PHP subprocesses with `ENV_LOADED` defined before the
-site bootstrap, an empty environment, remote file access disabled, and mail
-and network functions disabled.
+Checks both rendered Pan menus and their three page callers for complete card
+order, pan sizes, prices, heading levels, escaping and related links. Checks
+the Buffet package renderer and the Weddings, Corporate Events, and Private
+Events pages for tier order, prices, inclusions, pricing notes, and placement.
+Page checks run in isolated PHP subprocesses with `ENV_LOADED` defined before
+the site bootstrap, an empty environment, remote file access disabled, and
+mail and network functions disabled.
 
 Reviews regression checks (PHP 8.3 with DOM support; no Composer, database,
 credentials or network access required):
@@ -70,5 +72,5 @@ rating summary, and the whole refresh cycle (atomic cache write, harvest
 capture, edited-wording replacement, failure handling, and the
 unseen-review gap), plus the refresh script's output lines and exit codes.
 Page checks render the home page and the reviews page in isolated PHP
-subprocesses the same way as the Pan menu checks, with the module's test
+subprocesses the same way as the menu checks, with the module's test
 override pointed at the same temporary directory.

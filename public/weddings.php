@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/includes/config.php';
+require_once __DIR__ . '/../private/includes/buffet_packages.php';
 $pageTitle = 'Wedding Catering';
 $pageDescription = 'Elegant wedding catering services with charcuterie stations, custom buffets, and beautifully presented dishes for your special day.';
 include __DIR__ . '/includes/header.php';
@@ -169,44 +170,7 @@ include __DIR__ . '/includes/header.php';
             <p style="text-align: center; margin-bottom: 2rem;">
                 We offer flexible menu packages. Pricing (prices may vary based on selections and market prices):
             </p>
-            <div class="grid grid-3" style="max-width: 1200px; margin: 0 auto;">
-                <div class="card">
-                    <h3 class="card-title">Essentials Buffet Package</h3>
-                    <p style="font-size: 1.2rem; font-weight: bold; margin: 1rem 0;">$20 - $24 per person</p>
-                    <ul style="margin-top: 1rem; padding-left: 1.5rem;">
-                        <li>One Salad</li>
-                        <li>One Vegetable</li>
-                        <li>Two Starches</li>
-                        <li>One Protein</li>
-                    </ul>
-                </div>
-                <div class="card">
-                    <h3 class="card-title">Premium Buffet Package</h3>
-                    <p style="font-size: 1.2rem; font-weight: bold; margin: 1rem 0;">$25 - $27 per person</p>
-                    <ul style="margin-top: 1rem; padding-left: 1.5rem;">
-                        <li>One Salad</li>
-                        <li>Two Vegetables</li>
-                        <li>Two Starches</li>
-                        <li>Two Proteins</li>
-                    </ul>
-                </div>
-                <div class="card">
-                    <h3 class="card-title">Luxury Buffet Package</h3>
-                    <p style="font-size: 1.2rem; font-weight: bold; margin: 1rem 0;">$42 - $50 per person</p>
-                    <ul style="margin-top: 1rem; padding-left: 1.5rem;">
-                        <li>Charcuterie Station</li>
-                        <li>Grilled Vegetable Platter</li>
-                        <li>One Salad</li>
-                        <li>Two Vegetables</li>
-                        <li>Two Starches</li>
-                        <li>Two Proteins</li>
-                    </ul>
-                </div>
-            </div>
-            <p style="text-align: center; margin-top: 2rem; font-style: italic; color: var(--medium-gray);">
-                * Fish, Steak and Veal may cost more depending on market price<br>
-                * Large events may receive lower pricing per person
-            </p>
+            <?php echo render_buffet_packages(); ?>
         </div>
         
         <div style="margin-top: 3rem; padding: 2rem; background-color: var(--very-dark-mustard-yellow); color: var(--white); border-radius: 8px; text-align: center;">
