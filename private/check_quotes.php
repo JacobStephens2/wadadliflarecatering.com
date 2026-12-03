@@ -2,6 +2,11 @@
 /**
  * Quick script to check for leads in quote_requests table
  */
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
 require_once __DIR__ . '/includes/db.php';
 
 try {
