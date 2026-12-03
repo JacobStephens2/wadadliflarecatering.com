@@ -99,9 +99,9 @@ try {
     foreach (array_keys($scripts) as $path) {
         $response = http_get($port, $path);
         expect($response['status'] === 404, "Web $path must answer 404, got {$response['status']}: {$response['body']}");
+        expect(!str_contains($response['body'], 'Total leads'), "Web $path must not dump leads: {$response['body']}");
+        expect(!str_contains($response['body'], 'Database credentials'), "Web $path must not reach the database: {$response['body']}");
         expect($response['body'] === '', "Web $path must return no body, got: {$response['body']}");
-        expect(!str_contains($response['body'], 'Total leads'), "Web $path must not dump leads");
-        expect(!str_contains($response['body'], 'Database credentials'), "Web $path must not reach the database");
         echo "PASS web request is refused for $path\n";
     }
 } finally {
