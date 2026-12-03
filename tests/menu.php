@@ -62,6 +62,61 @@ function expect_menu(DOMXPath $xpath, DOMElement $grid, array $expected, string 
     expect($links === $expectedLinks, 'Related menu link cards, order, text and destinations');
 }
 
+function style_declarations(string $style): array {
+    $style = preg_replace('/\s+/', ' ', trim($style));
+    $style = preg_replace('/\s*([:;])\s*/', '$1', $style);
+    $declarations = explode(';', rtrim($style, ';'));
+    sort($declarations);
+    return $declarations;
+}
+
+function expect_buffet_packages(DOMXPath $xpath, ?DOMNode $grid, array $packages, array $notes, string $context): void {
+    expect(
+        $grid instanceof DOMElement && $grid->tagName === 'div' && $grid->getAttribute('class') === 'grid grid-3',
+        "$context has a three-column Buffet package grid"
+    );
+    expect(
+        style_declarations($grid->getAttribute('style')) === style_declarations('max-width: 1200px; margin: 0 auto;'),
+        "$context grid width and centering"
+    );
+    $cards = $xpath->query('./*', $grid);
+    expect($cards->length === count($packages), "$context has exactly one set of Buffet packages");
+    foreach ($packages as $index => [$name, $price, $inclusions]) {
+        $card = $cards->item($index);
+        expect($card->tagName === 'div' && $card->getAttribute('class') === 'card', "$context $name card");
+        $elements = $xpath->query('./*', $card);
+        expect($elements->length === 3, "$context $name has a heading, price and inclusion list");
+        [$heading, $priceLine, $list] = iterator_to_array($elements);
+        expect(
+            $heading->tagName === 'h3' && $heading->getAttribute('class') === 'card-title'
+                && $xpath->evaluate('normalize-space(.)', $heading) === $name,
+            "$context card $index has the $name heading"
+        );
+        expect(
+            $priceLine->tagName === 'p' && $xpath->evaluate('normalize-space(.)', $priceLine) === $price,
+            "$context $name per-person price"
+        );
+        expect($list->tagName === 'ul', "$context $name uses an unordered list");
+        $items = [];
+        foreach ($xpath->query('./*', $list) as $item) {
+            expect($item->tagName === 'li', "$context $name inclusion is a list item");
+            $items[] = $xpath->evaluate('normalize-space(.)', $item);
+        }
+        expect($items === $inclusions, "$context $name complete inclusions in order");
+    }
+
+    $pricingNotes = $xpath->query('following-sibling::*[1][self::p]', $grid)->item(0);
+    expect($pricingNotes instanceof DOMElement, "$context pricing notes follow the grid");
+    expect($xpath->query('./*', $pricingNotes)->length === 1, "$context pricing notes have one separator");
+    $breaks = $xpath->query('./br', $pricingNotes);
+    expect($breaks->length === 1, "$context pricing notes are separated by a line break");
+    $break = $breaks->item(0);
+    expect([
+        $xpath->evaluate('normalize-space(preceding-sibling::text()[1])', $break),
+        $xpath->evaluate('normalize-space(following-sibling::text()[1])', $break),
+    ] === $notes, "$context complete pricing notes in order");
+}
+
 $starches = [
     ['Jasmine Rice', ['Half Pan - $30', 'Full Shallow Pan - $60', 'Full Deep Pan - $120']],
     ['Yellow Rice', ['Half Pan - $30', 'Full Shallow Pan - $60', 'Full Deep Pan - $120']],
@@ -158,4 +213,82 @@ foreach (['starches.php', 'bbq-experience.php', 'caribbean-experience.php'] as $
     }
     expect(str_contains($html, 'Mac &amp; Cheese'), "$page escapes the shared dish name");
     echo "PASS $page: credential-free output, complete Pan menu and shared offerings\n";
+}
+
+$buffetPackages = [
+    ['Essentials Buffet Package', '$20 - $24 per person', ['One Salad', 'One Vegetable', 'Two Starches', 'One Protein']],
+    ['Premium Buffet Package', '$25 - $27 per person', ['One Salad', 'Two Vegetables', 'Two Starches', 'Two Proteins']],
+    ['Luxury Buffet Package', '$42 - $50 per person', [
+        'Charcuterie Station', 'Grilled Vegetable Platter', 'One Salad', 'Two Vegetables', 'Two Starches', 'Two Proteins',
+    ]],
+];
+$buffetNotes = [
+    '* Fish, Steak and Veal may cost more depending on market price',
+    '* Large events may receive lower pricing per person',
+];
+
+$buffetModule = __DIR__ . '/../private/includes/buffet_packages.php';
+expect(is_file($buffetModule), 'Buffet package rendering module must exist');
+$html = php_output('
+    ob_start();
+    require $argv[1];
+    $html = render_buffet_packages();
+    if (ob_get_clean() !== "") {
+        throw new RuntimeException("Buffet package rendering must return HTML without output");
+    }
+    echo $html;
+', [$buffetModule]);
+$xpath = menu_document('<div id="buffet-packages">' . $html . '</div>');
+$fragment = $xpath->query('//*[@id="buffet-packages"]/*');
+expect($fragment->length === 2, 'Buffet package fragment contains the grid and pricing notes');
+expect_buffet_packages($xpath, $fragment->item(0), $buffetPackages, $buffetNotes, 'Buffet package fragment');
+echo "PASS Buffet package rendering: complete tiers, prices, ordered inclusions and pricing notes\n";
+
+$eventPackageSections = [
+    'weddings.php' => [
+        'Wedding Menu Packages',
+        'We offer flexible menu packages. Pricing (prices may vary based on selections and market prices):',
+        'margin-top: 3rem;',
+        'text-align: center; margin-bottom: 2rem;',
+    ],
+    'corporate.php' => [
+        'Corporate Menu Packages',
+        'Flexible pricing options to fit your corporate budget:',
+        'margin-top: 3rem; padding: 2rem; background-color: var(--light-gray); border-radius: 8px;',
+        'margin-bottom: 1.5rem; text-align: center;',
+    ],
+    'private-events.php' => [
+        'Private Event Menu',
+        'Flexible menu packages to fit your event and budget. Pricing (prices may vary based on selections and market prices):',
+        'margin-top: 3rem; padding: 2rem; background-color: var(--light-gray); border-radius: 8px;',
+        'margin-bottom: 1.5rem; text-align: center;',
+    ],
+];
+
+foreach ($eventPackageSections as $page => [$title, $intro, $sectionStyle, $introStyle]) {
+    $html = php_output('define("ENV_LOADED", true); require $argv[1];', [__DIR__ . '/../public/' . $page]);
+    $xpath = menu_document($html);
+    $headings = $xpath->query(
+        '//main/section[@class="section"]/div[@class="container"]/div/h2'
+        . '[@class="section-subtitle" and normalize-space(.)="' . $title . '"]'
+    );
+    expect($headings->length === 1, "$page retains its Buffet package section heading and outer layout");
+    $heading = $headings->item(0);
+    expect(
+        style_declarations($heading->parentNode->getAttribute('style')) === style_declarations($sectionStyle),
+        "$page retains its section styles"
+    );
+    $introduction = $xpath->query('following-sibling::*[1][self::p]', $heading)->item(0);
+    expect(
+        $introduction instanceof DOMElement && $xpath->evaluate('normalize-space(.)', $introduction) === $intro
+            && style_declarations($introduction->getAttribute('style')) === style_declarations($introStyle),
+        "$page retains its introductory copy and styles"
+    );
+    $grid = $xpath->query('following-sibling::*[1]', $introduction)->item(0);
+    expect_buffet_packages($xpath, $grid, $buffetPackages, $buffetNotes, $page);
+    expect(
+        $xpath->query('//h3[contains(normalize-space(.), " Buffet Package")]')->length === count($buffetPackages),
+        "$page shows only one set of Buffet packages"
+    );
+    echo "PASS $page: credential-free output, complete Buffet packages and section layout\n";
 }

@@ -1,5 +1,9 @@
 # Glossary
 
+**Buffet package** — an event menu tier with a displayed per-person price range
+and a fixed list of included selections. The current tiers are Essentials,
+Premium, and Luxury.
+
 **Lead intake** — unified Contact and Quote submission handling behind one
 seam: anti-spam guard rendering, request parsing, validation, locked
 self-purging rate limits, 10-minute MySQL deduplication, combined spam
