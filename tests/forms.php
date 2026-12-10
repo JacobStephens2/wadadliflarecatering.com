@@ -48,6 +48,12 @@ try {
     require_once __DIR__ . '/../private/includes/db.php';
     $dbPassword = bin2hex(random_bytes(16));
     $pdo->exec("ALTER USER 'root'@'localhost' IDENTIFIED BY " . $pdo->quote($dbPassword));
+    $databaseEnvironment = [
+        'DB_HOST' => "localhost;unix_socket=$socket",
+        'DB_NAME' => 'wadadli_forms_test',
+        'DB_USER' => 'root',
+        'DB_PASS' => $dbPassword,
+    ];
     $opened = open_database([
         'host' => "localhost;unix_socket=$socket",
         'name' => 'wadadli_forms_test',
@@ -97,11 +103,11 @@ $_SERVER['REMOTE_ADDR'] = getenv('TEST_IP') ?: 'unknown';
 require $page;
 PHP;
     $ipCounter = 0;
-    $startPost = function ($form, $data, $turnstile = 'pass', $ip = null, $dbHostOverride = null) use ($socket, $rateDir, $mailFile, $wiringPath, $runnerCode, $dbPassword, &$ipCounter) {
+    $startPost = function ($form, $data, $turnstile = 'pass', $ip = null, $dbHostOverride = null) use ($databaseEnvironment, $rateDir, $mailFile, $wiringPath, $runnerCode, &$ipCounter) {
         $ip = $ip ?? '198.18.' . intdiv(++$ipCounter, 250) . '.' . ($ipCounter % 250);
         $pagePath = __DIR__ . '/../public/' . ($form === 'contact' ? 'contact' : 'quote-request') . '.php';
-        $environment = array_merge(getenv(), [
-            'DB_HOST' => $dbHostOverride ?? "localhost;unix_socket=$socket", 'DB_NAME' => 'wadadli_forms_test', 'DB_USER' => 'root', 'DB_PASS' => $dbPassword,
+        $environment = array_merge(getenv(), $databaseEnvironment, [
+            'DB_HOST' => $dbHostOverride ?? $databaseEnvironment['DB_HOST'],
             'TEST_IP' => $ip,
         ]);
         $process = proc_open(
@@ -126,16 +132,10 @@ PHP;
     $contact = ['name' => 'Lynch', 'email' => 'lynch@example.com', 'phone' => '', 'message' => 'Do you offer a discount for 200 guests?', 'cf-turnstile-response' => 'valid'];
     $quote = array_merge($contact, ['event_type' => 'Wedding', 'event_date' => '', 'guest_count' => '200', 'location' => 'Elverson']);
     $tests = [];
-    $tests['quote-inspection'] = function () use ($pdo, $socket, $dbPassword) {
-        $environment = [
-            'DB_HOST' => "localhost;unix_socket=$socket",
-            'DB_NAME' => 'wadadli_forms_test',
-            'DB_USER' => 'root',
-            'DB_PASS' => $dbPassword,
-        ];
-        $expectReport = function (string $case, string $expected) use ($environment): void {
+    $tests['quote-inspection'] = function () use ($pdo, $databaseEnvironment) {
+        $expectReport = function (string $case, string $expected) use ($databaseEnvironment): void {
             foreach (quote_inspection_scripts() as $path => $script) {
-                $cli = run_quote_inspection($script, $environment);
+                $cli = run_quote_inspection($script, $databaseEnvironment);
                 expect($cli['exit'] === 0, "CLI $path ($case) must exit 0, got {$cli['exit']}: {$cli['stdout']}{$cli['stderr']}");
                 expect($cli['stderr'] === '', "CLI $path ($case) must not write to stderr: {$cli['stderr']}");
                 expect($cli['stdout'] === $expected, "CLI $path ($case) output differs: " . var_export($cli['stdout'], true));
@@ -144,42 +144,58 @@ PHP;
 
         $expectReport('empty', "Total leads in quote_requests table: 0\n\nNo leads found in the quote_requests table.\n");
 
-        // Insert the newest lead first so descending ID order would fail.
         $pdo->exec(<<<'SQL'
             INSERT INTO quote_requests
                 (id, name, email, phone, event_type, event_date, guest_count, location, submitted_at)
             VALUES
-                (1, 'Newer Lead', 'newer@example.com', '555-0101', 'Wedding', '2026-10-14', 120, 'Elverson', '2026-05-02 12:00:00'),
-                (2, 'Older Lead', 'older@example.com', '', NULL, NULL, NULL, NULL, '2026-05-01 12:00:00')
+                (1, 'Casey Lead', 'casey@example.com', '555-0101', 'Wedding', '2026-10-14', 120, 'Elverson', '2026-05-02 12:00:00'),
+                (2, 'Riley Lead', 'riley@example.com', '', NULL, NULL, NULL, NULL, '2026-05-01 12:00:00')
             SQL);
         try {
-            $report = <<<'REPORT'
-                Total leads in quote_requests table: 2
-
-                Leads:
-                ================================================================================
+            $heading = "Total leads in quote_requests table: 2\n\nLeads:\n"
+                . "================================================================================\n";
+            $separator = "--------------------------------------------------------------------------------\n";
+            $caseyLead = <<<'REPORT'
                 ID: 1
-                Name: Newer Lead
-                Email: newer@example.com
+                Name: Casey Lead
+                Email: casey@example.com
                 Phone: 555-0101
                 Event Type: Wedding
                 Event Date: 2026-10-14
                 Guest Count: 120
                 Location: Elverson
-                Submitted: 2026-05-02 12:00:00
-                --------------------------------------------------------------------------------
+                REPORT;
+            $rileyLead = <<<'REPORT'
                 ID: 2
-                Name: Older Lead
-                Email: older@example.com
+                Name: Riley Lead
+                Email: riley@example.com
                 Phone: N/A
                 Event Type: N/A
                 Event Date: N/A
                 Guest Count: N/A
                 Location: N/A
-                Submitted: 2026-05-01 12:00:00
-                --------------------------------------------------------------------------------
                 REPORT;
-            $expectReport('two leads', $report . "\n");
+
+            $expectReport(
+                'two leads',
+                $heading . "$caseyLead\nSubmitted: 2026-05-02 12:00:00\n$separator"
+                    . "$rileyLead\nSubmitted: 2026-05-01 12:00:00\n$separator"
+            );
+
+            // Swapping timestamps must reverse the report while IDs stay the same.
+            $pdo->exec(<<<'SQL'
+                UPDATE quote_requests
+                SET submitted_at = CASE id
+                    WHEN 1 THEN '2026-05-01 12:00:00'
+                    WHEN 2 THEN '2026-05-02 12:00:00'
+                END
+                WHERE id IN (1, 2)
+                SQL);
+            $expectReport(
+                'two leads with swapped timestamps',
+                $heading . "$rileyLead\nSubmitted: 2026-05-02 12:00:00\n$separator"
+                    . "$caseyLead\nSubmitted: 2026-05-01 12:00:00\n$separator"
+            );
         } finally {
             $pdo->exec('TRUNCATE TABLE quote_requests');
         }
