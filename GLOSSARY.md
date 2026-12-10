@@ -18,6 +18,9 @@ injected SMTP configuration and no spam rules or form templates.
 prices for their offered pan sizes; the current selections are Starches and
 Hot Sides.
 
+**Quote lead inspection** - the CLI report that counts stored quote requests
+and lists their details newest first.
+
 **Reviews** — the site's review list and Google rating summary behind one
 seam: curated archive, harvest store, and live cache merged newest-first
 into display-ready records, plus the hourly refresh that fetches, caches,

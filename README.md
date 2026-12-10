@@ -27,9 +27,8 @@ The refusal names neither value. A non-empty user and password are still
 passed to the server, and an empty host or database name still uses the
 current default.
 
-CLI-only check_quotes checks (PHP 8.3 with PDO MySQL; no server, Composer,
-credentials or network beyond a loopback built-in server the test starts
-and stops):
+Fast Quote lead inspection checks require PHP 8.3 with PDO MySQL and a
+loopback built-in server that the test starts and stops.
 
 ```bash
 php tests/check_quotes.php
@@ -53,7 +52,15 @@ stops its server and removes its temporary data on exit. SMTP and Turnstile are
 replaced only at their external boundaries; no production credentials are loaded
 and no emails are delivered. To run one scenario, pass `legitimate`,
 `migration`, `flagged`, `rejections`, `validation`, `duplicates`, `nul-date`,
-`replayed-token`, or `db-outage`.
+`replayed-token`, `db-outage`, or `quote-inspection`.
+
+```bash
+php tests/forms.php quote-inspection
+```
+
+The `quote-inspection` scenario runs both CLI entry points from a separate
+working directory against the disposable database over its local socket. It
+checks the exact empty and two-lead reports, including order and `N/A` values.
 
 Menu regression checks for Pan menus and Buffet packages require PHP 8.3 with
 DOM support. They run without Composer, a database, credentials, or network
