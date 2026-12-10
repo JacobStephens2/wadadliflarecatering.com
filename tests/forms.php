@@ -1,5 +1,7 @@
 <?php
 // Starts and stops its own disposable MySQL/MariaDB server. Never uses production credentials.
+require_once __DIR__ . '/support/quote_inspection.php';
+
 function expect($condition, $message) {
     if (!$condition) { throw new RuntimeException($message); }
 }
@@ -124,6 +126,64 @@ PHP;
     $contact = ['name' => 'Lynch', 'email' => 'lynch@example.com', 'phone' => '', 'message' => 'Do you offer a discount for 200 guests?', 'cf-turnstile-response' => 'valid'];
     $quote = array_merge($contact, ['event_type' => 'Wedding', 'event_date' => '', 'guest_count' => '200', 'location' => 'Elverson']);
     $tests = [];
+    $tests['quote-inspection'] = function () use ($pdo, $socket, $dbPassword) {
+        $environment = [
+            'DB_HOST' => "localhost;unix_socket=$socket",
+            'DB_NAME' => 'wadadli_forms_test',
+            'DB_USER' => 'root',
+            'DB_PASS' => $dbPassword,
+        ];
+        $expectReport = function (string $case, string $expected) use ($environment): void {
+            foreach (quote_inspection_scripts() as $path => $script) {
+                $cli = run_quote_inspection($script, $environment);
+                expect($cli['exit'] === 0, "CLI $path ($case) must exit 0, got {$cli['exit']}: {$cli['stdout']}{$cli['stderr']}");
+                expect($cli['stderr'] === '', "CLI $path ($case) must not write to stderr: {$cli['stderr']}");
+                expect($cli['stdout'] === $expected, "CLI $path ($case) output differs: " . var_export($cli['stdout'], true));
+            }
+        };
+
+        $expectReport('empty', "Total leads in quote_requests table: 0\n\nNo leads found in the quote_requests table.\n");
+
+        // Insert the newest lead first so descending ID order would fail.
+        $pdo->exec(<<<'SQL'
+            INSERT INTO quote_requests
+                (id, name, email, phone, event_type, event_date, guest_count, location, submitted_at)
+            VALUES
+                (1, 'Newer Lead', 'newer@example.com', '555-0101', 'Wedding', '2026-10-14', 120, 'Elverson', '2026-05-02 12:00:00'),
+                (2, 'Older Lead', 'older@example.com', '', NULL, NULL, NULL, NULL, '2026-05-01 12:00:00')
+            SQL);
+        try {
+            $report = <<<'REPORT'
+                Total leads in quote_requests table: 2
+
+                Leads:
+                ================================================================================
+                ID: 1
+                Name: Newer Lead
+                Email: newer@example.com
+                Phone: 555-0101
+                Event Type: Wedding
+                Event Date: 2026-10-14
+                Guest Count: 120
+                Location: Elverson
+                Submitted: 2026-05-02 12:00:00
+                --------------------------------------------------------------------------------
+                ID: 2
+                Name: Older Lead
+                Email: older@example.com
+                Phone: N/A
+                Event Type: N/A
+                Event Date: N/A
+                Guest Count: N/A
+                Location: N/A
+                Submitted: 2026-05-01 12:00:00
+                --------------------------------------------------------------------------------
+                REPORT;
+            $expectReport('two leads', $report . "\n");
+        } finally {
+            $pdo->exec('TRUNCATE TABLE quote_requests');
+        }
+    };
     $tests['legitimate'] = function () use ($pdo, $post, $contact, $emails) {
         $result = $post('contact', $contact);
         expect(str_contains($result['html'], 'Thank you for your message!'), 'Normal contact success');

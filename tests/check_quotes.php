@@ -11,6 +11,8 @@
 // passes those two paths through and answers 404 for everything
 // else, so a test run never serves other checkout files.
 
+require_once __DIR__ . '/support/quote_inspection.php';
+
 function expect(bool $condition, string $message): void {
     if (!$condition) {
         throw new RuntimeException($message);
@@ -32,35 +34,11 @@ function http_get(int $port, string $path): array {
     ];
 }
 
-/** @return array{exit: int, stdout: string, stderr: string} */
-function run_cli(string $script): array {
-    // ENV_LOADED keeps any local private/.env out of the run, the same
-    // way tests/reviews.php drives the refresh script, so the empty
-    // environment leaves open_database() without credentials.
-    $runner = "define('ENV_LOADED', true); require \$argv[1];";
-    $process = proc_open(
-        [PHP_BINARY, '-r', $runner, $script],
-        [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
-        $pipes,
-        null,
-        []
-    );
-    expect(is_resource($process), 'CLI subprocess must start');
-    $stdout = (string) stream_get_contents($pipes[1]);
-    $stderr = (string) stream_get_contents($pipes[2]);
-    fclose($pipes[1]);
-    fclose($pipes[2]);
-    return ['exit' => proc_close($process), 'stdout' => $stdout, 'stderr' => $stderr];
-}
-
 $root = dirname(__DIR__);
-$scripts = [
-    '/check_quotes.php' => $root . '/check_quotes.php',
-    '/private/check_quotes.php' => $root . '/private/check_quotes.php',
-];
+$scripts = quote_inspection_scripts();
 
 foreach ($scripts as $path => $script) {
-    $cli = run_cli($script);
+    $cli = run_quote_inspection($script);
     expect($cli['exit'] === 1, "CLI $path must exit 1 without credentials, got {$cli['exit']}: {$cli['stdout']}{$cli['stderr']}");
     expect($cli['stdout'] === "Error: Database credentials are required\n", "CLI $path must still reach open_database(): {$cli['stdout']}");
     expect($cli['stderr'] === '', "CLI $path must not write to stderr: {$cli['stderr']}");

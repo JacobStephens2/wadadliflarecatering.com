@@ -1,6 +1,6 @@
 <?php
 /**
- * Quick script to check for leads in quote_requests table
+ * Quote lead inspection CLI report.
  */
 if (PHP_SAPI !== 'cli') {
     http_response_code(404);
@@ -15,14 +15,14 @@ try {
     $stmt = $pdo->query("SELECT COUNT(*) as total FROM quote_requests");
     $count = $stmt->fetch();
     $total = $count['total'] ?? 0;
-    
+
     echo "Total leads in quote_requests table: " . $total . "\n\n";
-    
+
     if ($total > 0) {
         // Get all leads
         $stmt = $pdo->query("SELECT id, name, email, phone, event_type, event_date, guest_count, location, submitted_at FROM quote_requests ORDER BY submitted_at DESC");
         $leads = $stmt->fetchAll();
-        
+
         echo "Leads:\n";
         echo str_repeat("=", 80) . "\n";
         foreach ($leads as $lead) {
@@ -44,6 +44,3 @@ try {
     echo "Error: " . $e->getMessage() . "\n";
     exit(1);
 }
-?>
-
-
