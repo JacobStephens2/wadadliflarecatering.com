@@ -5,6 +5,37 @@ require_once __DIR__ . '/support/quote_inspection.php';
 function expect($condition, $message) {
     if (!$condition) { throw new RuntimeException($message); }
 }
+
+/** Printed lead fields are the text after each report label, including a line a control broke in two. */
+function assert_printed_lead_fields_lack_controls(string $report, string $context): void {
+    $label = 'ID|Name|Email|Phone|Event Type|Event Date|Guest Count|Location|Submitted';
+    $value = null;
+    $name = null;
+    $close = function () use (&$value, &$name, $context): void {
+        if ($name === null) {
+            return;
+        }
+        if (preg_match('/[\x00-\x1F\x7F]/', (string) $value) === 1) {
+            throw new RuntimeException($context . ' printed ' . $name . ' contains a C0 control or DEL: ' . bin2hex((string) $value));
+        }
+        $name = null;
+        $value = null;
+    };
+    foreach (explode("\n", $report) as $line) {
+        if (preg_match('/^(' . $label . '): (.*)$/', $line, $matches) === 1) {
+            $close();
+            $name = $matches[1];
+            $value = $matches[2];
+            continue;
+        }
+        if ($name !== null && $line !== '' && preg_match('/^(?:=+|-+|Leads:|Total leads|No leads)/', $line) !== 1) {
+            $value .= "\n" . $line;
+            continue;
+        }
+        $close();
+    }
+    $close();
+}
 function command(array $command): string {
     $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
     $output = stream_get_contents($pipes[1]);
@@ -138,6 +169,7 @@ PHP;
                 $cli = run_quote_inspection($script, $databaseEnvironment);
                 expect($cli['exit'] === 0, "CLI $path ($case) must exit 0, got {$cli['exit']}: {$cli['stdout']}{$cli['stderr']}");
                 expect($cli['stderr'] === '', "CLI $path ($case) must not write to stderr: {$cli['stderr']}");
+                assert_printed_lead_fields_lack_controls($cli['stdout'], "CLI $path ($case)");
                 expect($cli['stdout'] === $expected, "CLI $path ($case) output differs: " . var_export($cli['stdout'], true));
             }
         };
@@ -196,6 +228,50 @@ PHP;
                 $heading . "$rileyLead\nSubmitted: 2026-05-02 12:00:00\n$separator"
                     . "$caseyLead\nSubmitted: 2026-05-01 12:00:00\n$separator"
             );
+        } finally {
+            $pdo->exec('TRUNCATE TABLE quote_requests');
+        }
+
+        // Every C0 control and DEL stored in a printed field must come out as a space.
+        try {
+            $controls = implode('', array_map(chr(...), [...range(0, 31), 127]));
+            $charList = implode(', ', [...range(0, 31), 127]);
+            $pdo->exec(<<<SQL
+                INSERT INTO quote_requests
+                    (id, name, email, phone, event_type, event_date, guest_count, location, submitted_at)
+                VALUES (
+                    1,
+                    CONCAT('A', CHAR($charList), 'Z'),
+                    CONCAT('ada', CHAR(10), '@example.com'),
+                    CONCAT('555', CHAR(27), '0101'),
+                    CONCAT('Wed', CHAR(9), 'ding'),
+                    '2026-10-14',
+                    120,
+                    CONCAT('Elverson', CHAR(127), 'X'),
+                    '2026-05-03 12:00:00'
+                )
+                SQL);
+            $stored = $pdo->query('SELECT name, email, phone, event_type, location FROM quote_requests WHERE id = 1')->fetch();
+            expect(is_array($stored), 'Control-character lead must be stored');
+            expect($stored['name'] === 'A' . $controls . 'Z', 'Fixture name must still hold every C0 control and DEL, got ' . bin2hex((string) $stored['name']));
+            expect($stored['email'] === "ada\n@example.com", 'Fixture email must hold a line feed, got ' . bin2hex((string) $stored['email']));
+            expect($stored['phone'] === "555\x1b0101", 'Fixture phone must hold ESC, got ' . bin2hex((string) $stored['phone']));
+            expect($stored['event_type'] === "Wed\tding", 'Fixture event type must hold a tab, got ' . bin2hex((string) $stored['event_type']));
+            expect($stored['location'] === "Elverson\x7fX", 'Fixture location must hold DEL, got ' . bin2hex((string) $stored['location']));
+
+            $expected = "Total leads in quote_requests table: 1\n\nLeads:\n"
+                . str_repeat('=', 80) . "\n"
+                . "ID: 1\n"
+                . 'Name: A' . str_repeat(' ', strlen($controls)) . "Z\n"
+                . "Email: ada @example.com\n"
+                . "Phone: 555 0101\n"
+                . "Event Type: Wed ding\n"
+                . "Event Date: 2026-10-14\n"
+                . "Guest Count: 120\n"
+                . "Location: Elverson X\n"
+                . "Submitted: 2026-05-03 12:00:00\n"
+                . str_repeat('-', 80) . "\n";
+            $expectReport('controls replaced with spaces', $expected);
         } finally {
             $pdo->exec('TRUNCATE TABLE quote_requests');
         }
