@@ -4,6 +4,11 @@
 and a fixed list of included selections. The current tiers are Essentials,
 Premium, and Luxury.
 
+**Experience menu** — the BBQ and Caribbean experience price list behind one
+seam: the shared serving portions, the two protein selections with one record
+per shared dish, and the shared cold sides, gallon drinks, other items, and
+catering supplies.
+
 **Lead intake** — unified Contact and Quote submission handling behind one
 seam: anti-spam guard rendering, request parsing, validation, locked
 self-purging rate limits, 10-minute MySQL deduplication, combined spam
