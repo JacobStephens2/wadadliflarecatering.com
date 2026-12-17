@@ -62,9 +62,9 @@ The `quote-inspection` scenario runs both CLI entry points from a separate
 working directory against the disposable database over its local socket. It
 checks the exact empty and two-lead reports, including order and `N/A` values.
 
-Menu regression checks for Pan menus and Buffet packages require PHP 8.3 with
-DOM support. They run without Composer, a database, credentials, or network
-access.
+Menu regression checks for Pan menus, Buffet packages, and the Experience
+menu require PHP 8.3 with DOM support. They run without Composer, a database,
+credentials, or network access.
 
 ```bash
 php tests/menu.php
@@ -74,6 +74,11 @@ Checks both rendered Pan menus and their three page callers for complete card
 order, pan sizes, prices, heading levels, escaping and related links. Checks
 the Buffet package renderer and the Weddings, Corporate Events, and Private
 Events pages for tier order, prices, inclusions, pricing notes, and placement.
+Checks the Experience menu directly and both experience pages for serving
+portions, both protein selections with one shared price table, add-on order
+and prices, placement around Hot Sides and the BBQ-only sauce section,
+escaping, and an unsupported protein selection. The vegetable and pick-up
+pages keep their own serving copy.
 Page checks run in isolated PHP subprocesses with `ENV_LOADED` defined before
 the site bootstrap, an empty environment, remote file access disabled, and
 mail and network functions disabled.
