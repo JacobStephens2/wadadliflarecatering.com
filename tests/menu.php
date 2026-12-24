@@ -244,6 +244,148 @@ expect($fragment->length === 2, 'Buffet package fragment contains the grid and p
 expect_buffet_packages($xpath, $fragment->item(0), $buffetPackages, $buffetNotes, 'Buffet package fragment');
 echo "PASS Buffet package rendering: complete tiers, prices, ordered inclusions and pricing notes\n";
 
+function expect_vegetable_list(DOMXPath $xpath, DOMElement $card, array $expected): void {
+    expect($card->getAttribute('class') === 'card', 'Vegetable list has its own card');
+    $list = $xpath->query('./ul', $card)->item(0);
+    expect($list instanceof DOMElement && $xpath->query('./ul', $card)->length === 1
+        && !str_contains($card->textContent, '$'), 'One unpriced list per card');
+    expect(style_declarations($list->getAttribute('style')) === style_declarations('padding-left: 1.5rem; line-height: 1.8;'),
+        'Vegetable list spacing');
+    $names = [];
+    foreach ($xpath->query('./li', $list) as $item) {
+        $names[] = trim($item->textContent);
+    }
+    expect($names === $expected, 'Expected ordered list starting with ' . $expected[0]);
+}
+
+function expect_event_vegetables(DOMXPath $xpath, DOMElement $menu, string $base): void {
+    $sections = $xpath->query('./div[@class="menu-section"][h3="Vegetarian Options" or h3="Vegetables"]', $menu);
+    expect($sections->length === 2, 'One vegetarian and one vegetable section');
+    [$vegetarian, $sides] = iterator_to_array($sections);
+    expect($vegetarian->nextElementSibling === $sides, 'Vegetables immediately follow Vegetarian Options');
+    expect($xpath->query('./div', $vegetarian)->length === 1, 'One vegetarian card');
+    expect_vegetable_list($xpath, $xpath->query('./div', $vegetarian)->item(0), [
+        'Stuffed Polenta with Smoked Tomato Sauce', 'Pasta Primavera', 'Curried Vegetable Stew', 'Eggplant Parmesan',
+    ]);
+    $cards = $xpath->query('./div[@class="grid grid-2"]/div', $sides);
+    expect($cards->length === 2, 'Two vegetable cards in a two-column grid');
+    expect_vegetable_list($xpath, $cards->item(0), [
+        'Garlic Asparagus with Lemon Zest', 'Roasted Seasonal Veg Medley', 'Ratatouille', 'Green Beans Almondine',
+    ]);
+    expect_vegetable_list($xpath, $cards->item(1), [
+        'Citrus Glazed Carrots with Fresh Thyme', 'Sautéed Broccoli, Carrots, Red Onion & Peppers',
+        'Stir Fry Vegetables', 'Grilled Vegetable Platter',
+    ]);
+    foreach ([
+        [$vegetarian, 'Vegetarian Options', 'See vegetarian options', 'vegetables.php#vegetarian-options'],
+        [$sides, 'Vegetables', 'See vegetable pan pricing', 'vegetables.php'],
+    ] as [$section, $heading, $label, $destination]) {
+        $title = $section->firstElementChild;
+        expect($title->tagName === 'h3' && $title->textContent === $heading, "$heading section order");
+        expect(style_declarations($title->getAttribute('style'))
+            === style_declarations('color: var(--primary-green); margin-bottom: 1rem; font-size: 1.3rem;'),
+            "$heading title style");
+        expect(style_declarations($section->getAttribute('style')) === ['margin-top:2rem']
+            && style_declarations($section->lastElementChild->getAttribute('style'))
+                === style_declarations('text-align: center; margin-top: 1rem;'), "$heading section and link spacing");
+        expect($xpath->query('.//a', $section)->length === 1, "One $heading link");
+        $links = $xpath->query('./*[last()][self::p]/a', $section);
+        expect($links->length === 1 && $links->item(0)->textContent === $label
+            && $links->item(0)->getAttribute('href') === $base . $destination, "$heading closing link");
+    }
+}
+
+require __DIR__ . '/../private/includes/vegetable_menu.php';
+ob_start();
+$eventOptions = render_event_vegetable_options();
+expect(ob_get_clean() === '', 'Event vegetable options return without output');
+$xpath = menu_document('<div id="suggestions">' . $eventOptions . '</div>');
+expect_event_vegetables($xpath, $xpath->query('//*[@id="suggestions"]')->item(0), BASE_URL);
+expect(str_contains($eventOptions, 'Sautéed Broccoli, Carrots, Red Onion &amp; Peppers'), 'Event dish escaped once');
+$escapedOptions = php_output(
+    'define("BASE_URL", "/menu-test/&\"\'<\xFF>/"); require $argv[1]; echo render_event_vegetable_options();',
+    [__DIR__ . '/../private/includes/vegetable_menu.php']
+);
+foreach (['vegetables.php#vegetarian-options', 'vegetables.php'] as $destination) {
+    expect(str_contains($escapedOptions, 'href="/menu-test/&amp;&quot;&#039;&lt;�&gt;/' . $destination . '"'),
+        "Event link escapes the full URL for $destination");
+}
+echo "PASS Vegetable menu event suggestions: cards, order, escaping and links\n";
+
+function expect_vegetable_card(DOMXPath $xpath, DOMElement $card, string $name, string $prices, ?string $note = null): void {
+    expect($card->getAttribute('class') === 'card', "$name card");
+    expect($xpath->evaluate('string(./h3[@class="card-title"])', $card) === $name, "$name card title");
+    $paragraphs = $xpath->query('./p', $card);
+    expect($paragraphs->length === ($note === null ? 1 : 2), "$name paragraph count");
+    if ($note !== null) {
+        $ingredients = $paragraphs->item(0);
+        expect($ingredients->textContent === $note && style_declarations($ingredients->getAttribute('style'))
+            === style_declarations('margin-bottom: 0.75rem; font-size: 0.95rem; color: var(--medium-gray);'),
+            "$name ingredient note");
+    }
+    $price = $paragraphs->item($paragraphs->length - 1);
+    expect($price->ownerDocument->saveHTML($price) === "<p>$prices</p>", "$name pan sizes, prices and line breaks");
+}
+
+function expect_vegetable_menu(DOMXPath $xpath, DOMElement $container): void {
+    $sections = $xpath->query('./div[h2[@class="section-subtitle"]]', $container);
+    expect($sections->length === 3, 'Three Vegetable menu sections');
+    [$dishes, $platter, $vegetarian] = iterator_to_array($sections);
+    expect($xpath->evaluate('string(./h2)', $dishes) === 'Vegetable Dishes', 'Vegetable Dishes first');
+    $cards = $xpath->query('./div[@class="grid grid-2"]/div', $dishes);
+    expect($cards->length === 7, 'Seven vegetable sides in a two-column grid');
+    $expected = [
+        ['Garlic Asparagus with Lemon Zest', 'Half Pan - $60<br>Full Shallow Pan - $120<br>Full Deep Pan - $150'],
+        ['Roasted Seasonal Veg Medley', 'Half Pan - $50<br>Full Shallow Pan - $120'],
+        ['Ratatouille', 'Half Pan - $60<br>Full Shallow Pan - $120<br>Full Deep Pan - $150',
+            'Zucchini, yellow squash, eggplant, onion, tomato, garlic, herbs, and olive oil'],
+        ['Green Beans Almondine', 'Half Pan - $55<br>Full Shallow Pan - $115<br>Full Deep Pan - $140'],
+        ['Citrus Glazed Carrots with Fresh Thyme', 'Half Pan - $50<br>Full Shallow Pan - $110<br>Full Deep Pan - $140'],
+        ['Sautéed Broccoli, Carrots, Red Onion & Peppers', 'Half Pan - $50<br>Full Shallow Pan - $100<br>Full Deep Pan - $140'],
+        ['Stir Fry Vegetables', 'Half Pan - $55<br>Full Shallow Pan - $120',
+            'Broccoli, bell peppers, and mushrooms with soy, ginger, garlic, and sesame oil'],
+    ];
+    foreach ($expected as $index => $dish) {
+        expect_vegetable_card($xpath, $cards->item($index), ...$dish);
+    }
+
+    expect($xpath->evaluate('string(./h2)', $platter) === 'Grilled Vegetable Platter', 'Platter follows the sides');
+    expect($xpath->evaluate('string(./div[@class="card"]/p[1])', $platter)
+        === 'A colorful grilled vegetable platter priced by the guest. Price depends on the vegetable selection.',
+        'Platter description');
+    expect($xpath->evaluate('string(./div/p[2])', $platter) === '$4.50 - $5.00 per person', 'Platter price');
+    $rate = $xpath->query('./div/p[2]', $platter)->item(0);
+    expect(style_declarations($rate->getAttribute('style')) === style_declarations(
+        'font-size: 1.1rem; font-weight: bold; color: var(--primary-red); margin-top: 1rem;'
+    ), 'Platter price emphasis');
+
+    expect($xpath->query('//*[@id="vegetarian-options"]')->length === 1
+        && $vegetarian->getAttribute('id') === 'vegetarian-options'
+        && $xpath->evaluate('string(./h2)', $vegetarian) === 'Vegetarian Options'
+        && in_array('scroll-margin-top:6rem', style_declarations($vegetarian->getAttribute('style')), true),
+        'Unique vegetarian target and scroll offset');
+    expect($xpath->evaluate('normalize-space(./p)', $vegetarian)
+        === 'Vegetarian entrees for guests who want a main dish, not a vegetable side.', 'Vegetarian introduction');
+    $cards = $xpath->query('./div[@class="grid grid-2"]/div', $vegetarian);
+    expect($cards->length === 2, 'Two vegetarian cards');
+    expect_vegetable_card($xpath, $cards->item(0), 'Eggplant Parmesan', 'Full Shallow Pan - $120<br>Full Deep Pan - $160');
+    $also = $cards->item(1);
+    expect($xpath->evaluate('string(./h3[@class="card-title"])', $also) === 'Also Available', 'Also Available title');
+    expect_vegetable_list($xpath, $also, [
+        'Stuffed Polenta with Smoked Tomato Sauce', 'Pasta Primavera', 'Curried Vegetable Stew',
+    ]);
+}
+
+ob_start();
+$vegetableMenu = render_vegetable_menu();
+$platterPrice = vegetable_platter_price();
+expect(ob_get_clean() === '', 'Vegetable menu and platter price return without output');
+expect($platterPrice === '$4.50 - $5.00 per person', 'Plain platter price');
+expect(str_contains($vegetableMenu, 'Sautéed Broccoli, Carrots, Red Onion &amp; Peppers'), 'Pricing dish escaped once');
+$xpath = menu_document('<div id="pricing">' . $vegetableMenu . '</div>');
+expect_vegetable_menu($xpath, $xpath->query('//*[@id="pricing"]')->item(0));
+echo "PASS Vegetable menu pricing: sides, notes, pan sizes, platter and vegetarian options\n";
+
 $eventPackageSections = [
     'weddings.php' => [
         'Wedding Menu Packages',
@@ -265,6 +407,11 @@ $eventPackageSections = [
     ],
 ];
 
+$eventSuggestions = [
+    'weddings.php' => ['Suggested Wedding Options', 'Elegant Entrees', 'Veal Milanese'],
+    'corporate.php' => ['Suggested Corporate Event Options', 'Popular Entrees', 'Indian Butter Chicken'],
+    'private-events.php' => ['Suggested Private Event Menu', 'Entree Options', 'Chicken Hunter Style'],
+];
 foreach ($eventPackageSections as $page => [$title, $intro, $sectionStyle, $introStyle]) {
     $html = php_output('define("ENV_LOADED", true); require $argv[1];', [__DIR__ . '/../public/' . $page]);
     $xpath = menu_document($html);
@@ -286,11 +433,32 @@ foreach ($eventPackageSections as $page => [$title, $intro, $sectionStyle, $intr
     );
     $grid = $xpath->query('following-sibling::*[1]', $introduction)->item(0);
     expect_buffet_packages($xpath, $grid, $buffetPackages, $buffetNotes, $page);
+    [$suggestionTitle, $entreeTitle, $selection] = $eventSuggestions[$page];
+    $menu = $heading->parentNode->previousElementSibling;
+    expect($xpath->evaluate('string(./h2)', $menu) === $suggestionTitle, "$page suggestions precede Buffet packages");
+    $entrees = $xpath->query('./div[@class="menu-section"]', $menu);
+    expect($entrees->length === 3 && $xpath->evaluate('string(./h3)', $entrees->item(0)) === $entreeTitle
+        && $xpath->query('.//li[.="' . $selection . '"]', $entrees->item(0))->length === 1,
+        "$page keeps its own entrees before the Vegetable menu");
+    expect_event_vegetables($xpath, $menu, '/');
+    if ($page === 'weddings.php') {
+        $promo = $xpath->query('//main//div[@class="card"][h2="Grilled Vegetable Platters"]');
+        expect($promo->length === 1, 'Separate wedding platter promotion');
+        $card = $promo->item(0);
+        expect($xpath->evaluate('string(./p[1])', $card)
+            === 'Fresh, colorful, and beautifully presented grilled vegetables that add elegance to any wedding buffet.',
+            'Wedding platter description');
+        expect($xpath->evaluate('string(./p/strong)', $card) === '$4.50 - $5.00 per person'
+            && $xpath->evaluate('string(./p[2])', $card) === '$4.50 - $5.00 per person, depending on vegetable selection.',
+            'Wedding platter price and qualifier');
+        expect($xpath->evaluate('string(./a[@href="/vegetables.php"])', $card) === 'View Vegetable Menu',
+            'Wedding platter link');
+    }
     expect(
         $xpath->query('//h3[contains(normalize-space(.), " Buffet Package")]')->length === count($buffetPackages),
         "$page shows only one set of Buffet packages"
     );
-    echo "PASS $page: credential-free output, complete Buffet packages and section layout\n";
+    echo "PASS $page: credential-free output, Vegetable menu suggestions and complete Buffet packages\n";
 }
 
 function expect_experience_serving(DOMXPath $xpath, ?DOMNode $box): void {
@@ -629,13 +797,13 @@ function experience_heading_names(DOMXPath $xpath): array {
     return $names;
 }
 
-function experience_sibling_fragment(DOMXPath $xpath, DOMElement $first, int $count): array {
+function menu_sibling_fragment(DOMXPath $xpath, DOMElement $first, int $count): array {
     $document = new DOMDocument();
     $wrapper = $document->createElement('div');
     $document->appendChild($wrapper);
     $node = $first;
     for ($index = 0; $index < $count; $index++) {
-        expect($node instanceof DOMElement, 'Expected add-on section ' . ($index + 1));
+        expect($node instanceof DOMElement, 'Expected menu section ' . ($index + 1));
         $wrapper->appendChild($document->importNode($node, true));
         $node = $xpath->query('following-sibling::*[1]', $node)->item(0);
     }
@@ -724,7 +892,7 @@ foreach ($experiencePages as $page => $spec) {
     );
     expect_priced_cards($xpath, $proteinGrid, $spec['proteins']);
     $coldHeading = $xpath->query('//main//h2[@class="section-subtitle" and normalize-space(.)="Cold Sides"]')->item(0);
-    [$addonDocument, $addonRoot] = experience_sibling_fragment($xpath, $coldHeading->parentNode, 4);
+    [$addonDocument, $addonRoot] = menu_sibling_fragment($xpath, $coldHeading->parentNode, 4);
     expect_experience_addons(new DOMXPath($addonDocument), $addonRoot);
     $hotHeading = $xpath->query('//main//h2[@class="section-subtitle" and normalize-space(.)="Hot Sides"]')->item(0);
     $afterHot = $xpath->query('following::h2[@class="section-subtitle"][1]', $hotHeading)->item(0);
@@ -773,6 +941,17 @@ expect(!str_contains($caribbeanHtml, 'olive oil & vinegar'), 'Caribbean page doe
 echo "PASS experience pages escape dish text\n";
 
 $vegetables = php_output('define("ENV_LOADED", true); require $argv[1];', [__DIR__ . '/../public/vegetables.php']);
+$xpath = menu_document($vegetables);
+$container = $xpath->query('//main/section/div[@class="container"]')->item(0);
+expect($xpath->query('./div/h2', $container)->length === 5, 'Serving, three menu sections and Charcuterie Station');
+$serving = $xpath->query('./div[h2="Serving Information"]', $container)->item(0);
+expect($serving instanceof DOMElement, 'Vegetable serving information precedes pricing');
+[$document, $sections] = menu_sibling_fragment($xpath, $serving->nextElementSibling, 3);
+expect_vegetable_menu(new DOMXPath($document), $sections);
+expect($xpath->query('//*[@id="vegetarian-options"]')->length === 1
+    && $xpath->query('//*[@id="vegetarian-options"]/following-sibling::*[1][h2="Charcuterie Station"]')->length === 1,
+    'Event links target one section immediately before Charcuterie Station');
+echo "PASS vegetables.php: complete Vegetable menu between serving information and charcuterie\n";
 expect(str_contains($vegetables, '<strong>Half Pan:</strong> 10 - 12 people'), 'Vegetable page keeps Half Pan at 10 - 12 people');
 expect(str_contains($vegetables, '<strong>Full Shallow Pan:</strong> 20 - 25 people'), 'Vegetable page keeps Full Shallow Pan at 20 - 25 people');
 expect(str_contains($vegetables, '<strong>Full Deep Pan:</strong> 30 - 35 people'), 'Vegetable page keeps Full Deep Pan at 30 - 35 people');
