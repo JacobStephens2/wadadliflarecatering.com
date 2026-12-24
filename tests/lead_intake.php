@@ -403,6 +403,17 @@ try {
     expect(!preg_match('/[<>\r\n]/', $escMsg['subject']), 'Subject strips tags, <>, and CR/LF: ' . $escMsg['subject']);
     expect(!str_contains($escMsg['reply_to_name'], "\r") && !str_contains($escMsg['reply_to_name'], "\n"), 'Reply-To name strips CR/LF');
     expect(str_contains($escMsg['body'], "href='mailto:o&#039;connor@example.com'"), 'mailto attribute escapes apostrophes');
+    $mailtoPayload = $escapePayload;
+    $mailtoPayload['email'] = 'chef?bcc=a&d@example.com';
+    $mailtoRes = $mailIntake->submit('quote', $mailtoPayload, '198.51.104.4');
+    expect($mailtoRes === ['success' => true, 'error' => ''], 'Mailto delimiter submission succeeds');
+    $mailtoMsg = end($sentMessages);
+    expect(
+        str_contains($mailtoMsg['body'], "href='mailto:chef%3Fbcc%3Da%26d@example.com'"),
+        'mailto link percent-encodes ?, =, and &'
+    );
+    expect(str_contains($mailtoMsg['body'], '>chef?bcc=a&amp;d@example.com</a>'), 'visible address stays HTML-escaped');
+    expect($mailtoMsg['reply_to'] === 'chef?bcc=a&d@example.com', 'reply address stays the submitted address');
     expect(str_contains($escMsg['body'], 'October 14, 2026'), 'Formatted event_date appears in Quote email');
     expect(!str_contains($escMsg['body'], '<script>') && !str_contains($escMsg['body'], '<img '), 'HTML markup in fields is escaped');
 
