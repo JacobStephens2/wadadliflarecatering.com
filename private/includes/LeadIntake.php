@@ -460,7 +460,12 @@ final class LeadIntake {
             $label = self::escapeHtml($field['label']);
             $escapedValue = self::escapeHtml($field['value']);
             if ($field['kind'] === 'email') {
-                $content = "<a href='mailto:$escapedValue'>$escapedValue</a>";
+                $mailtoTarget = self::escapeHtml(str_replace(
+                    ['?', '=', '&'],
+                    ['%3F', '%3D', '%26'],
+                    $field['value']
+                ));
+                $content = "<a href='mailto:$mailtoTarget'>$escapedValue</a>";
             } elseif ($field['kind'] === 'multiline') {
                 $content = "<br>\n                    " . nl2br($escapedValue);
             } else {
