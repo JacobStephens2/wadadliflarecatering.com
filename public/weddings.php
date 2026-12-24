@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/includes/config.php';
 require_once __DIR__ . '/../private/includes/buffet_packages.php';
+require_once __DIR__ . '/../private/includes/vegetable_menu.php';
 $pageTitle = 'Wedding Catering';
 $pageDescription = 'Elegant wedding catering services with charcuterie stations, custom buffets, and beautifully presented dishes for your special day.';
 include __DIR__ . '/includes/header.php';
@@ -30,7 +31,7 @@ include __DIR__ . '/includes/header.php';
             <div class="card">
                 <h2 class="card-title">Grilled Vegetable Platters</h2>
                 <p>Fresh, colorful, and beautifully presented grilled vegetables that add elegance to any wedding buffet.</p>
-                <p style="margin-top: 1rem;"><strong>$4.50 - $5.00 per person</strong>, depending on vegetable selection.</p>
+                <p style="margin-top: 1rem;"><strong><?php echo htmlspecialchars(vegetable_platter_price(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?></strong>, depending on vegetable selection.</p>
                 <a href="<?php echo BASE_URL; ?>vegetables.php" class="btn" style="margin-top: 1rem;">View Vegetable Menu</a>
             </div>
         </div>
@@ -124,45 +125,7 @@ include __DIR__ . '/includes/header.php';
                 </div>
             </div>
             
-            <div class="menu-section" style="margin-top: 2rem;">
-                <h3 style="color: var(--primary-green); margin-bottom: 1rem; font-size: 1.3rem;">Vegetarian Options</h3>
-                <div class="card">
-                    <ul style="padding-left: 1.5rem; line-height: 1.8;">
-                        <li>Stuffed Polenta with Smoked Tomato Sauce</li>
-                        <li>Pasta Primavera</li>
-                        <li>Curried Vegetable Stew</li>
-                        <li>Eggplant Parmesan</li>
-                    </ul>
-                </div>
-                <p style="text-align: center; margin-top: 1rem;">
-                    <a href="<?php echo BASE_URL; ?>vegetables.php#vegetarian-options">See vegetarian options</a>
-                </p>
-            </div>
-
-            <div class="menu-section" style="margin-top: 2rem;">
-                <h3 style="color: var(--primary-green); margin-bottom: 1rem; font-size: 1.3rem;">Vegetables</h3>
-                <div class="grid grid-2">
-                    <div class="card">
-                        <ul style="padding-left: 1.5rem; line-height: 1.8;">
-                            <li>Garlic Asparagus with Lemon Zest</li>
-                            <li>Roasted Seasonal Veg Medley</li>
-                            <li>Ratatouille</li>
-                            <li>Green Beans Almondine</li>
-                        </ul>
-                    </div>
-                    <div class="card">
-                        <ul style="padding-left: 1.5rem; line-height: 1.8;">
-                            <li>Citrus Glazed Carrots with Fresh Thyme</li>
-                            <li>Sautéed Broccoli, Carrots, Red Onion &amp; Peppers</li>
-                            <li>Stir Fry Vegetables</li>
-                            <li>Grilled Vegetable Platter</li>
-                        </ul>
-                    </div>
-                </div>
-                <p style="text-align: center; margin-top: 1rem;">
-                    <a href="<?php echo BASE_URL; ?>vegetables.php">See vegetable pan pricing</a>
-                </p>
-            </div>
+            <?php echo render_event_vegetable_options(); ?>
         </div>
         
         <div style="margin-top: 3rem;">

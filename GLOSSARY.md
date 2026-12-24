@@ -31,3 +31,7 @@ seam: curated archive, harvest store, and live cache merged newest-first
 into display-ready records, plus the hourly refresh that fetches, caches,
 captures, and reports the unseen-review gap, wired to an external Google
 Places port.
+
+**Vegetable menu** — the ordered vegetable sides, per-person grilled platter
+and vegetarian entrées shared by event suggestions and the Vegetables pricing
+page, with one record per dish and prices for the sizes offered.
