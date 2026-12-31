@@ -4,6 +4,10 @@
 and a fixed list of included selections. The current tiers are Essentials,
 Premium, and Luxury.
 
+**Event entrée menu** — the ordered chicken, fish, pork and beef or beef and
+veal suggestions for Weddings, Corporate and Private Events, with one name
+per dish and a selection per event.
+
 **Experience menu** — the BBQ and Caribbean experience price list behind one
 seam: the shared serving portions, the two protein selections with one record
 per shared dish, and the shared cold sides, gallon drinks, other items, and

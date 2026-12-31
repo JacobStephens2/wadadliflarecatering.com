@@ -407,11 +407,188 @@ $eventPackageSections = [
     ],
 ];
 
-$eventSuggestions = [
-    'weddings.php' => ['Suggested Wedding Options', 'Elegant Entrees', 'Veal Milanese'],
-    'corporate.php' => ['Suggested Corporate Event Options', 'Popular Entrees', 'Indian Butter Chicken'],
-    'private-events.php' => ['Suggested Private Event Menu', 'Entree Options', 'Chicken Hunter Style'],
+function expect_event_entrees(DOMXPath $xpath, DOMElement $section, array $expected, string $html): void {
+    $heading = $expected['heading'];
+    expect($section->tagName === 'div' && $section->getAttribute('class') === 'menu-section'
+        && $xpath->query('./*', $section)->length === 2, "$heading section contains only the heading and grid");
+    $title = $section->firstElementChild;
+    expect($title->tagName === 'h3' && $title->textContent === $heading
+        && style_declarations($title->getAttribute('style'))
+            === style_declarations('color: var(--primary-green); margin-bottom: 1rem; font-size: 1.3rem;'),
+        "$heading section title and style");
+    $grid = $section->lastElementChild;
+    $cards = $xpath->query('./*', $grid);
+    expect($grid->tagName === 'div' && $grid->getAttribute('class') === 'grid grid-2'
+        && $cards->length === count($expected['cards']), "$heading four cards in a two-column grid");
+    foreach (array_keys($expected['cards']) as $index => $name) {
+        $card = $cards->item($index);
+        expect($card->tagName === 'div' && $card->getAttribute('class') === 'card'
+            && $xpath->query('./*', $card)->length === 2, "$heading card $index contains a title and list");
+        $label = $card->firstElementChild;
+        expect($label->tagName === 'h4' && $label->getAttribute('class') === 'card-title'
+            && $label->textContent === $name && $label->getAttribute('style') === 'font-size: 1.2rem;',
+            "$heading card $index is $name");
+        $list = $card->lastElementChild;
+        expect($list->tagName === 'ul' && style_declarations($list->getAttribute('style'))
+            === style_declarations('margin-top: 0.5rem; padding-left: 1.5rem; line-height: 1.8;'),
+            "$heading $name list and spacing");
+        $dishes = [];
+        foreach ($xpath->query('./*', $list) as $item) {
+            expect($item->tagName === 'li', "$heading $name list item");
+            $dishes[] = trim($item->textContent);
+        }
+        expect($dishes === $expected['cards'][$name], "$heading $name ordered dishes");
+        foreach ([$name, ...$dishes] as $text) {
+            if (str_contains($text, '&')) {
+                expect(str_contains($html, str_replace('&', '&amp;', $text)), "$heading escapes $text once");
+            }
+        }
+    }
+}
+
+$eventEntrees = [
+    'weddings' => [
+        'intro' => 'Suggested Wedding Options',
+        'heading' => 'Elegant Entrees',
+        'cards' => [
+            'Chicken Entrees' => [
+                'Chicken Marsala',
+                'Chicken Piccata',
+                'Chicken Caprese',
+                'Tuscan Style Chicken',
+                'Sundried Tomato Chicken',
+                'Date & Apricot Stuffed Chicken',
+            ],
+            'Fish Entrees' => [
+                'Pan Seared Salmon with Leek',
+                'Salmon with Dill White Wine Sauce',
+                'Maple & Ginger Glaze Salmon',
+                'Herb Crusted Salmon Fillet',
+                'Pan Seared Tilapia with Cajun Cream',
+            ],
+            'Beef & Veal Entrees' => [
+                'Grilled Flat Iron Steak with Chimichurri',
+                'Flat Iron Steak with Spinach, Sundried Tomato and Mushroom',
+                'Veal Marsala',
+                'Veal Piccata',
+                'Veal Milanese',
+            ],
+            'Pork Entrees' => [
+                'Smoked Pork Loin with Cranberry Apple Gravy',
+                'Herb Stuffed Pork Loin with Rosemary Jus',
+                'Smoked Pork Loin with Sour Cherry Glaze',
+                'Boneless Pork Loin Chop with Port Wine Mushroom Sauce',
+            ],
+        ],
+    ],
+    'corporate' => [
+        'intro' => 'Suggested Corporate Event Options',
+        'heading' => 'Popular Entrees',
+        'cards' => [
+            'Chicken Entrees' => [
+                'Chicken Marsala',
+                'Chicken Cacciatore',
+                'Tuscan Style Chicken',
+                'Chicken Piccata',
+                'General Tso Chicken',
+                'Indian Butter Chicken',
+            ],
+            'Fish Entrees' => [
+                'Pan Seared Salmon with Leek',
+                'Salmon with Dill White Wine Sauce',
+                'Maple & Ginger Glaze Salmon',
+                'Herb Crusted Salmon Fillet',
+                'Garlic Butter Tilapia',
+            ],
+            'Beef Entrees' => [
+                'Curry Beef',
+                'Red Wine Beef Stew',
+                'Grilled Flat Iron Steak with Chimichurri',
+                'Grilled Flat Iron with Cracked Black Pepper and Bourbon Cream',
+            ],
+            'Pork Entrees' => [
+                'Smoked Pork Loin with Cranberry Apple Gravy',
+                'Herb Stuffed Pork Loin with Rosemary Jus',
+                'Sweet & Sour Pineapple Pork Loin',
+            ],
+        ],
+    ],
+    'private-events' => [
+        'intro' => 'Suggested Private Event Menu',
+        'heading' => 'Entree Options',
+        'cards' => [
+            'Chicken Entrees' => [
+                'Chicken Marsala',
+                'Chicken Cacciatore',
+                'Tuscan Style Chicken',
+                'Sundried Tomato Chicken',
+                'Chicken Hunter Style',
+                'Chicken Piccata',
+                'Chicken Caprese',
+                'Chicken in a Supreme Sauce',
+                'Indian Butter Chicken',
+                'General Tso Chicken',
+                'Southwest Chicken Casserole',
+                'Date & Apricot Stuffed Chicken',
+            ],
+            'Fish Entrees' => [
+                'Pan Seared Salmon with Leek',
+                'Salmon with Dill White Wine Sauce',
+                'Maple & Ginger Glaze Salmon',
+                'Thai Curry Salmon',
+                'Herb Crusted Salmon Fillet',
+                'Creole Tilapia',
+                'Wadadli Style Tilapia',
+                'Garlic Butter Tilapia',
+                'Pan Seared Tilapia with Cajun Cream',
+            ],
+            'Pork Entrees' => [
+                'Smoked Pork Loin with Cranberry Apple Gravy',
+                'Herb Stuffed Pork Loin with Rosemary Jus',
+                'Smoked Pork Loin with Sour Cherry Glaze',
+                'Boneless Pork Loin Chop with Port Wine Mushroom Sauce',
+                'Sweet & Sour Pineapple Pork Loin',
+            ],
+            'Beef & Veal Entrees' => [
+                'Curry Beef',
+                'Red Wine Beef Stew',
+                'Flat Iron Steak with Spinach, Sundried Tomato and Mushroom',
+                'Grilled Flat Iron Steak with Chimichurri',
+                'Grilled Flat Iron with Cracked Black Pepper and Bourbon Cream',
+                'Veal Marsala',
+                'Veal Piccata',
+                'Veal Milanese',
+                'Veal with Mustard-Sage Crust',
+                'Veal with Mushroom & Wine',
+            ],
+        ],
+    ],
 ];
+ob_start();
+require __DIR__ . '/../private/includes/event_entrees.php';
+expect(ob_get_clean() === '', 'Loading the Event entrée menu emits nothing');
+foreach ($eventEntrees as $selection => $expected) {
+    ob_start();
+    $html = render_event_entrees($selection);
+    expect(ob_get_clean() === '', "$selection returns its entrée section silently");
+    $xpath = menu_document('<div id="entrees">' . $html . '</div>');
+    $sections = $xpath->query('//*[@id="entrees"]/node()[self::* or normalize-space(.) != ""]');
+    expect($sections->length === 1 && $sections->item(0) instanceof DOMElement, "$selection returns one section");
+    expect_event_entrees($xpath, $sections->item(0), $expected, $html);
+    echo "PASS Event entrée menu $selection: complete ordered cards, styles and escaping\n";
+}
+
+foreach (['', 'Weddings', 'corporate ', 'private_events', 'bbq'] as $selection) {
+    ob_start();
+    try {
+        render_event_entrees($selection);
+        throw new RuntimeException("Accepted unsupported event selection '$selection'");
+    } catch (InvalidArgumentException $error) {
+        expect(ob_get_clean() === '', "Rejected '$selection' before any output");
+    }
+}
+echo "PASS unsupported event selections throw before output\n";
+
 foreach ($eventPackageSections as $page => [$title, $intro, $sectionStyle, $introStyle]) {
     $html = php_output('define("ENV_LOADED", true); require $argv[1];', [__DIR__ . '/../public/' . $page]);
     $xpath = menu_document($html);
@@ -433,13 +610,19 @@ foreach ($eventPackageSections as $page => [$title, $intro, $sectionStyle, $intr
     );
     $grid = $xpath->query('following-sibling::*[1]', $introduction)->item(0);
     expect_buffet_packages($xpath, $grid, $buffetPackages, $buffetNotes, $page);
-    [$suggestionTitle, $entreeTitle, $selection] = $eventSuggestions[$page];
+    $expected = $eventEntrees[basename($page, '.php')];
     $menu = $heading->parentNode->previousElementSibling;
-    expect($xpath->evaluate('string(./h2)', $menu) === $suggestionTitle, "$page suggestions precede Buffet packages");
-    $entrees = $xpath->query('./div[@class="menu-section"]', $menu);
-    expect($entrees->length === 3 && $xpath->evaluate('string(./h3)', $entrees->item(0)) === $entreeTitle
-        && $xpath->query('.//li[.="' . $selection . '"]', $entrees->item(0))->length === 1,
-        "$page keeps its own entrees before the Vegetable menu");
+    expect($xpath->evaluate('string(./h2)', $menu) === $expected['intro'], "$page suggestions precede Buffet packages");
+    $sections = $xpath->query('./div[@class="menu-section"]', $menu);
+    expect($sections->length === 3 && $xpath->query('//h3[.="' . $expected['heading'] . '"]')->length === 1,
+        "$page shows its entrée section once");
+    $entrees = $sections->item(0);
+    expect($entrees->previousElementSibling->tagName === 'p'
+        && $entrees->previousElementSibling->previousElementSibling === $menu->firstElementChild
+        && $entrees->nextElementSibling === $sections->item(1)
+        && $xpath->evaluate('string(./h3)', $sections->item(1)) === 'Vegetarian Options',
+        "$page places entrées between its introduction and Vegetarian Options");
+    expect_event_entrees($xpath, $entrees, $expected, $html);
     expect_event_vegetables($xpath, $menu, '/');
     if ($page === 'weddings.php') {
         $promo = $xpath->query('//main//div[@class="card"][h2="Grilled Vegetable Platters"]');
@@ -458,7 +641,7 @@ foreach ($eventPackageSections as $page => [$title, $intro, $sectionStyle, $intr
         $xpath->query('//h3[contains(normalize-space(.), " Buffet Package")]')->length === count($buffetPackages),
         "$page shows only one set of Buffet packages"
     );
-    echo "PASS $page: credential-free output, Vegetable menu suggestions and complete Buffet packages\n";
+    echo "PASS $page: ordered Event entrée menu, Vegetable menu and complete Buffet packages\n";
 }
 
 function expect_experience_serving(DOMXPath $xpath, ?DOMNode $box): void {
