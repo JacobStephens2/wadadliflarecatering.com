@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/includes/config.php';
 require_once __DIR__ . '/../private/includes/buffet_packages.php';
+require_once __DIR__ . '/../private/includes/event_entrees.php';
 require_once __DIR__ . '/../private/includes/vegetable_menu.php';
 $pageTitle = 'Corporate Catering';
 $pageDescription = 'Professional corporate catering services for meetings, holiday parties, and company events in Pennsylvania.';
@@ -46,49 +47,7 @@ include __DIR__ . '/includes/header.php';
                 Professional, crowd-pleasing options perfect for corporate events. All menus can be customized to fit your company culture and budget.
             </p>
             
-            <div class="menu-section">
-                <h3 style="color: var(--primary-green); margin-bottom: 1rem; font-size: 1.3rem;">Popular Entrees</h3>
-                <div class="grid grid-2">
-                    <div class="card">
-                        <h4 class="card-title" style="font-size: 1.2rem;">Chicken Entrees</h4>
-                        <ul style="margin-top: 0.5rem; padding-left: 1.5rem; line-height: 1.8;">
-                            <li>Chicken Marsala</li>
-                            <li>Chicken Cacciatore</li>
-                            <li>Tuscan Style Chicken</li>
-                            <li>Chicken Piccata</li>
-                            <li>General Tso Chicken</li>
-                            <li>Indian Butter Chicken</li>
-                        </ul>
-                    </div>
-                    <div class="card">
-                        <h4 class="card-title" style="font-size: 1.2rem;">Fish Entrees</h4>
-                        <ul style="margin-top: 0.5rem; padding-left: 1.5rem; line-height: 1.8;">
-                            <li>Pan Seared Salmon with Leek</li>
-                            <li>Salmon with Dill White Wine Sauce</li>
-                            <li>Maple & Ginger Glaze Salmon</li>
-                            <li>Herb Crusted Salmon Fillet</li>
-                            <li>Garlic Butter Tilapia</li>
-                        </ul>
-                    </div>
-                    <div class="card">
-                        <h4 class="card-title" style="font-size: 1.2rem;">Beef Entrees</h4>
-                        <ul style="margin-top: 0.5rem; padding-left: 1.5rem; line-height: 1.8;">
-                            <li>Curry Beef</li>
-                            <li>Red Wine Beef Stew</li>
-                            <li>Grilled Flat Iron Steak with Chimichurri</li>
-                            <li>Grilled Flat Iron with Cracked Black Pepper and Bourbon Cream</li>
-                        </ul>
-                    </div>
-                    <div class="card">
-                        <h4 class="card-title" style="font-size: 1.2rem;">Pork Entrees</h4>
-                        <ul style="margin-top: 0.5rem; padding-left: 1.5rem; line-height: 1.8;">
-                            <li>Smoked Pork Loin with Cranberry Apple Gravy</li>
-                            <li>Herb Stuffed Pork Loin with Rosemary Jus</li>
-                            <li>Sweet & Sour Pineapple Pork Loin</li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
+            <?php echo render_event_entrees('corporate'); ?>
             
             <?php echo render_event_vegetable_options(); ?>
         </div>

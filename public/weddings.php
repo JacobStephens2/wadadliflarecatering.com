@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/includes/config.php';
 require_once __DIR__ . '/../private/includes/buffet_packages.php';
+require_once __DIR__ . '/../private/includes/event_entrees.php';
 require_once __DIR__ . '/../private/includes/vegetable_menu.php';
 $pageTitle = 'Wedding Catering';
 $pageDescription = 'Elegant wedding catering services with charcuterie stations, custom buffets, and beautifully presented dishes for your special day.';
@@ -79,51 +80,7 @@ include __DIR__ . '/includes/header.php';
                 We create elegant, memorable menus for your special day. Below are some of our popular wedding options. All menus can be customized to your preferences.
             </p>
             
-            <div class="menu-section">
-                <h3 style="color: var(--primary-green); margin-bottom: 1rem; font-size: 1.3rem;">Elegant Entrees</h3>
-                <div class="grid grid-2">
-                    <div class="card">
-                        <h4 class="card-title" style="font-size: 1.2rem;">Chicken Entrees</h4>
-                        <ul style="margin-top: 0.5rem; padding-left: 1.5rem; line-height: 1.8;">
-                            <li>Chicken Marsala</li>
-                            <li>Chicken Piccata</li>
-                            <li>Chicken Caprese</li>
-                            <li>Tuscan Style Chicken</li>
-                            <li>Sundried Tomato Chicken</li>
-                            <li>Date & Apricot Stuffed Chicken</li>
-                        </ul>
-                    </div>
-                    <div class="card">
-                        <h4 class="card-title" style="font-size: 1.2rem;">Fish Entrees</h4>
-                        <ul style="margin-top: 0.5rem; padding-left: 1.5rem; line-height: 1.8;">
-                            <li>Pan Seared Salmon with Leek</li>
-                            <li>Salmon with Dill White Wine Sauce</li>
-                            <li>Maple & Ginger Glaze Salmon</li>
-                            <li>Herb Crusted Salmon Fillet</li>
-                            <li>Pan Seared Tilapia with Cajun Cream</li>
-                        </ul>
-                    </div>
-                    <div class="card">
-                        <h4 class="card-title" style="font-size: 1.2rem;">Beef & Veal Entrees</h4>
-                        <ul style="margin-top: 0.5rem; padding-left: 1.5rem; line-height: 1.8;">
-                            <li>Grilled Flat Iron Steak with Chimichurri</li>
-                            <li>Flat Iron Steak with Spinach, Sundried Tomato and Mushroom</li>
-                            <li>Veal Marsala</li>
-                            <li>Veal Piccata</li>
-                            <li>Veal Milanese</li>
-                        </ul>
-                    </div>
-                    <div class="card">
-                        <h4 class="card-title" style="font-size: 1.2rem;">Pork Entrees</h4>
-                        <ul style="margin-top: 0.5rem; padding-left: 1.5rem; line-height: 1.8;">
-                            <li>Smoked Pork Loin with Cranberry Apple Gravy</li>
-                            <li>Herb Stuffed Pork Loin with Rosemary Jus</li>
-                            <li>Smoked Pork Loin with Sour Cherry Glaze</li>
-                            <li>Boneless Pork Loin Chop with Port Wine Mushroom Sauce</li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
+            <?php echo render_event_entrees('weddings'); ?>
             
             <?php echo render_event_vegetable_options(); ?>
         </div>
